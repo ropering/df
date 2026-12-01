@@ -5,7 +5,7 @@
   let options;
   const savedLinks = new Map();
   let observer = null;
-  let frame = null;
+  let task = null;
   let paused = false;
   let optionsVersion = 0;
   const pendingNodes = new Set();
@@ -101,9 +101,11 @@
   }
 
   function withoutPlaylist(raw) {
+    const value = raw.trim();
+    if (!value || value.startsWith("#")) return null;
     let url;
     try {
-      url = new URL(raw, document.baseURI);
+      url = new URL(value, document.baseURI);
     } catch {
       return null;
     }
@@ -155,63 +157,104 @@
     if (anchor && patchAnchor(anchor)) event.stopImmediatePropagation();
   }
 
+  function needsPageWork() {
+    return options?.active && (options.disableAutoplay || options.disablePlaylists);
+  }
+
   function cancelWork() {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
+    if (task !== null) clearTimeout(task);
+    task = null;
     pendingNodes.clear();
   }
 
   function schedule(node) {
-    if (!options?.active || paused) return;
-    if (node === document) pendingNodes.clear();
-    if (!pendingNodes.has(document)) pendingNodes.add(node);
-    if (frame !== null) return;
-    frame = requestAnimationFrame(() => {
-      frame = null;
-      const nodes = [...pendingNodes];
+    if (paused || !needsPageWork() || pendingNodes.has(document)) return;
+    if (node === document || pendingNodes.size >= 64) {
       pendingNodes.clear();
-      if (!options?.active || paused) return;
+      pendingNodes.add(document);
+    } else {
+      pendingNodes.add(node);
+    }
+    if (task !== null) return;
+    // Background tabs can suspend animation frames indefinitely.
+    task = setTimeout(() => {
+      task = null;
+      const nodes = [...pendingNodes].filter(item => item === document || item.isConnected !== false);
+      pendingNodes.clear();
+      if (paused || !needsPageWork()) return;
       applyAutoplay(nodes);
       applyPlaylists(nodes);
-    });
+    }, 0);
   }
 
   function reconcilePage() {
     if (!options || paused) return;
     cancelWork();
     applyStyles();
-    if (options.active) schedule(document);
+    schedule(document);
+  }
+
+  function releaseRemovedLinks(records) {
+    if (!savedLinks.size) return;
+    function release(anchor) {
+      const entry = savedLinks.get(anchor);
+      if (entry) restoreAnchor(anchor, entry);
+    }
+    for (const record of records) {
+      for (const node of record.removedNodes || []) {
+        if (node.isConnected || node.nodeType !== 1) continue;
+        if (node.matches("a")) release(node);
+        for (const anchor of node.querySelectorAll("a")) release(anchor);
+      }
+    }
   }
 
   function observePage() {
-    if (observer || paused || !options?.active) return;
+    stopObserving();
+    if (paused || !options?.active) return;
+    const bodyWork = needsPageWork();
+    const titleWork = options.visibility.hideNotificationBell;
+    if (!bodyWork && !titleWork) return;
+    let head;
+    function setTargets() {
+      observer.disconnect();
+      head = document.head;
+      if (bodyWork) {
+        observer.observe(root, { subtree: true, childList: true, attributes: true,
+          attributeFilter: ["href", "aria-checked", "data-tooltip-target-id"] });
+      } else {
+        // Detect head replacement without observing video or feed mutations.
+        observer.observe(root, { childList: true });
+      }
+      if (titleWork && head) observer.observe(head, { subtree: true, childList: true, characterData: true });
+    }
     observer = new MutationObserver(records => {
-      if (savedLinks.size && records.some(record => record.removedNodes?.length)) {
-        for (const [anchor, entry] of savedLinks) {
-          if (!anchor.isConnected) restoreAnchor(anchor, entry);
-        }
+      releaseRemovedLinks(records);
+      if (titleWork && head !== document.head) {
+        setTargets();
+        reconcileTitle();
       }
       for (const record of records) {
-        if (changesTitle(record)) {
+        if (titleWork && changesTitle(record)) {
           reconcileTitle();
-          continue;
-        }
-        if (record.type === "attributes") {
+        } else if (bodyWork && record.type === "attributes") {
           schedule(record.target);
-        } else {
+        } else if (bodyWork) {
           for (const node of record.addedNodes) {
             if (node.nodeType === 1) schedule(node);
           }
         }
       }
     });
-    if (document.head) observer.observe(document.head, { subtree: true, childList: true, characterData: true });
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href", "aria-checked", "data-tooltip-target-id"] });
+    setTargets();
   }
 
   function stopObserving() {
-    observer?.disconnect();
-    observer = null;
+    if (observer) {
+      releaseRemovedLinks(observer.takeRecords());
+      observer.disconnect();
+      observer = null;
+    }
     cancelWork();
   }
 
@@ -255,16 +298,19 @@
     paused = true;
     stopObserving();
   });
-  window.addEventListener("pageshow", () => {
+  window.addEventListener("pageshow", event => {
     paused = false;
+    if (event.persisted) {
+      refreshOptions();
+      return;
+    }
     observePage();
     reconcilePage();
   });
 
-  chrome.runtime.onMessage.addListener(message => {
-    if ((message.query === "update view" || message.query === "page updated") && message.options) {
-      optionsVersion++;
-      applyOptions(message.options);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "sync" && Object.keys(changes).some(key => key === "dfYoutubeOptions" || key.startsWith("dfTube.option."))) {
+      refreshOptions();
     }
   });
   refreshOptions();

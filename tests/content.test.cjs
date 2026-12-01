@@ -24,7 +24,23 @@ test("manifest injects the readable content entry points directly", () => {
 
 const { fixture } = require("./helpers/content-fixture.cjs");
 
-test("SPA updates and DOM changes share one observer and one cancellable frame", () => {
+test("tabs subscribe before reading and reload after restoring a cached page", () => {
+  const page = fixture(source);
+  assert.deepEqual(page.requests, [{ query: "get options", subscribed: true }]);
+  page.start();
+  page.storageChanged({ unrelated: {} }, "sync");
+  page.storageChanged({ dfYoutubeOptions: {} }, "local");
+  assert.equal(page.requests.length, 1);
+  page.storageChanged({ "dfTube.option.active": {} }, "sync");
+  assert.equal(page.requests.length, 2);
+  page.window.emit("pagehide", { persisted: true });
+  page.window.emit("pageshow", { persisted: true });
+  assert.equal(page.requests.length, 3);
+  page.respond({ options: { active: false, visibility: {} } });
+  assert.equal(page.attributes.has("data-dftube-active"), false);
+});
+
+test("SPA updates and DOM changes share one observer and one cancellable task", () => {
   const page = fixture(source);
   page.start();
   for (let index = 0; index < 15; index++) {
@@ -32,18 +48,18 @@ test("SPA updates and DOM changes share one observer and one cancellable frame",
     page.window.emit("popstate");
     page.mutate({ type: "childList", addedNodes: [{ nodeType: 1 }] });
   }
-  assert.equal(page.frames.size, 1);
+  assert.equal(page.tasks.size, 1);
   assert.equal(page.observers.size, 1);
   assert.equal(page.document.listenerCount("yt-navigate-finish"), 1);
   page.update({ active: false });
-  assert.equal(page.frames.size, 0);
+  assert.equal(page.tasks.size, 0);
   assert.equal(page.observers.size, 0);
   page.update({ active: true });
   page.window.emit("pagehide");
-  assert.equal(page.frames.size + page.observers.size, 0);
+  assert.equal(page.tasks.size + page.observers.size, 0);
   page.window.emit("pageshow");
   page.flush();
-  assert.equal(page.frames.size, 0);
+  assert.equal(page.tasks.size, 0);
   assert.equal(page.observers.size, 1);
 });
 
@@ -210,7 +226,7 @@ test("home hiding fails open on missing, invalid and failed settings responses",
     assert.ok(!page.attributes.has("data-dftube-hide-feed"));
     page.respond(response);
     assert.ok(!page.attributes.has("data-dftube-hide-feed"));
-    assert.equal(page.observers.size + page.frames.size, 0);
+    assert.equal(page.observers.size + page.tasks.size, 0);
   }
   assert.doesNotMatch(styles, /data-dftube-show-feed|html:not\(/);
 });
@@ -232,4 +248,80 @@ test("home with query parameters hides on request, and navigation and inactive s
   assert.ok(page.attributes.has("data-dftube-hide-feed"));
   page.update({ active: false });
   assert.equal(page.attributes.size, 0);
+});
+
+test("fragment-only and blank links keep native behavior on a base URL containing a playlist", () => {
+  const page = fixture(source, { disablePlaylists: true });
+  page.document.baseURI = "https://www.youtube.com/watch?v=abc&list=PL";
+  const originals = ["#chapter", "  #chapter ", "#", "", "   "];
+  const links = originals.map(anchor);
+  page.document.querySelectorAll = selector => selector === "a[href]" ? links : [];
+  page.start(); page.flush();
+  for (const link of links) {
+    page.window.emit("click", { type: "click", button: 0, composedPath: () => [link],
+      stopImmediatePropagation() { assert.fail("fragment/blank link was intercepted"); } });
+  }
+  assert.deepEqual(links.map(link => link.getAttribute("href")), originals);
+});
+
+test("only owned anchors in a removed subtree are restored, and detached work is discarded", () => {
+  const page = fixture(source, { disablePlaylists: true });
+  const retained = anchor("/watch?v=r&list=p");
+  const detached = anchor("/watch?v=d&list=p");
+  page.document.querySelectorAll = selector => selector === "a[href]" ? [retained, detached] : [];
+  page.start(); page.flush();
+  Object.defineProperty(retained, "isConnected", { get() { assert.fail("scanned unrelated saved anchor"); } });
+  page.mutate({ type: "attributes", target: detached });
+  detached.isConnected = false;
+  const subtree = { nodeType: 1, isConnected: false, matches: () => false,
+    querySelectorAll: selector => selector === "a" ? [detached] : [] };
+  page.mutate({ type: "childList", removedNodes: [subtree], addedNodes: [] });
+  page.flush();
+  assert.equal(detached.getAttribute("href"), "/watch?v=d&list=p");
+  assert.equal(retained.getAttribute("href"), "https://www.youtube.com/watch?v=r");
+});
+
+test("CSS-only settings have no observer or timer, while title-only work is limited to the head", () => {
+  const page = fixture(source, { disableAutoplay: false, visibility: { hideComments: true } });
+  page.document.head = { nodeName: "HEAD" };
+  page.start(); page.document.emit("yt-navigate-finish");
+  assert.equal(page.observers.size + page.tasks.size, 0);
+  assert.ok(page.attributes.has("data-dftube-hide-comments"));
+  page.update({ visibility: { hideNotificationBell: true } });
+  const [observer] = page.observers;
+  assert.equal(observer.targets.get(page.document.head).characterData, true);
+  assert.equal(observer.targets.get(page.document.documentElement).subtree, undefined);
+  page.document.head = { nodeName: "HEAD" };
+  page.document.title = "(4) Replacement";
+  page.mutate({ type: "childList", target: page.document.documentElement, addedNodes: [page.document.head] });
+  assert.equal(observer.targets.size, 2);
+  assert.equal(observer.targets.get(page.document.head).characterData, true);
+  assert.equal(page.document.title, "Replacement");
+  assert.equal(page.tasks.size, 0);
+  page.update({ visibility: { hideShorts: true } });
+  assert.equal(page.observers.size + page.tasks.size, 0);
+});
+
+test("a hidden-tab burst merges into one document scan, without waiting for an animation frame", () => {
+  const page = fixture(source, { disablePlaylists: true, disableAutoplay: false });
+  let documentScans = 0, subtreeScans = 0;
+  const link = anchor("/watch?v=n&list=p");
+  page.document.querySelectorAll = selector => {
+    if (selector !== "a[href]") return [];
+    documentScans++;
+    return [link];
+  };
+  page.start(); page.flush();
+  documentScans = 0;
+  link.setAttribute("href", "/watch?v=changed&list=p");
+  for (let index = 0; index < 200; index++) {
+    const node = { nodeType: 1, querySelectorAll() { subtreeScans++; return []; } };
+    page.mutate({ type: "childList", addedNodes: [node] });
+    if (index === 1) page.document.hidden = true;
+  }
+  assert.equal(page.tasks.size, 1);
+  page.flush();
+  assert.equal(subtreeScans, 0);
+  assert.equal(documentScans, 1);
+  assert.equal(link.getAttribute("href"), "https://www.youtube.com/watch?v=changed");
 });
