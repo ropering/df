@@ -1,1 +1,0 @@
-import "../scripts/background.js";

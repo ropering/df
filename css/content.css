@@ -2,134 +2,24 @@ html[data-dftube-hide-feed] :is(#feed, ytd-browse[page-subtype="home"]) {
   display: none !important;
 }
 
-html[data-dftube-active] #video-masthead {
+html[data-dftube-active] :is(
+  #video-masthead, .ad-div, .ad-overlay, #player-ads, #masthead-ad, #watch7-sidebar-ads,
+  .ytp-ad-overlay-container, ytd-ad-slot-renderer
+) {
   display: none !important;
 }
 
-html[data-dftube-active] .ad-div,
-html[data-dftube-active] .ad-overlay,
-html[data-dftube-active] #player-ads,
-html[data-dftube-active] #masthead-ad,
-html[data-dftube-active] #watch7-sidebar-ads,
-html[data-dftube-active] .ytp-ad-overlay-container,
-html[data-dftube-active] ytd-ad-slot-renderer {
-  display: none !important; }
-
-html[data-dftube-active] .watch-non-stage-mode #theater-background {
-  width: 854px !important;
-  height: 480px !important; }
-
-html[data-dftube-active] .watch-large #theater-background,
-html[data-dftube-active] .watch-stage-mode #theater-background {
-  background-color: #000 !important; }
-
-@media screen and (min-height: 870px) and (min-width: 1320px) {
-  html[data-dftube-active] .watch-large #theater-background,
-  html[data-dftube-active] .watch-stage-mode #theater-background {
-    height: 480px !important; }
-
-  html[data-dftube-active] #player-api {
-    width: 854px;
-    height: 480px; }
-
-  html[data-dftube-active] .watch-non-stage-mode #theater-background {
-    width: 854px !important;
-    height: 480px !important; }
-
-  html[data-dftube-active] .watch-stage-mode #content {
-    min-width: 854px;
-    width: 854px; }
-  html[data-dftube-active] .watch-stage-mode #player-api {
-    width: 1280px;
-    height: 720px; }
-  html[data-dftube-active] .watch-stage-mode #player {
-    width: auto !important;
-    max-width: none !important; }
-  html[data-dftube-active] .watch-stage-mode #theater-background,
-  html[data-dftube-active] .watch-stage-mode #player-api,
-  html[data-dftube-active] .watch-stage-mode .player-api {
-    height: 720px !important; }
-  html[data-dftube-active] .watch-stage-mode #theater-background {
-    width: 100% !important; }
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #player-api {
-    width: 1280px;
-    height: 720px; }
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #theater-background,
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #player-api,
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay .player-api {
-    height: 720px !important; } }
-@media screen and (min-height: 980px) and (min-width: 1720px) {
-  html[data-dftube-active] .watch-large #theater-background,
-  html[data-dftube-active] .watch-stage-mode #theater-background {
-    height: 720px !important; }
-
-  html[data-dftube-active] #player-api {
-    width: 1280px;
-    height: 720px; }
-
-  html[data-dftube-active] .watch-non-stage-mode #theater-background {
-    width: 1280px !important;
-    height: 720px !important; }
-
-  html[data-dftube-active] .watch-stage-mode #content {
-    min-width: 1280px;
-    width: 1280px; }
-  html[data-dftube-active] .watch-stage-mode #player-api {
-    width: 1280px;
-    height: 720px; }
-  html[data-dftube-active] .watch-stage-mode #player {
-    width: auto !important;
-    max-width: none !important; }
-  html[data-dftube-active] .watch-stage-mode #theater-background,
-  html[data-dftube-active] .watch-stage-mode #player-api,
-  html[data-dftube-active] .watch-stage-mode .player-api {
-    height: 720px !important; }
-  html[data-dftube-active] .watch-stage-mode #theater-background {
-    width: 100% !important; }
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #player-api {
-    width: 1280px;
-    height: 720px; }
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #theater-background,
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay #player-api,
-  html[data-dftube-active] .watch-stage-mode .exp-watch-controls-overlay .player-api {
-    height: 720px !important; } }
-html[data-dftube-active] .watch-large #watch7-sidebar {
-  margin-top: 0 !important;
-  top: 0 !important; }
-
-html[data-dftube-active] .ad-container-single-media-element {
-  width: 100% !important; }
-
-html[data-dftube-active] .controls a {
-  opacity: 0.5;
-  display: none !important; }
-html[data-dftube-active] .controls .image-container {
-  opacity: 0.5;
-  display: none !important; }
-html[data-dftube-active] .controls .flash-container {
-  opacity: 0.5;
-  display: none !important; }
-html[data-dftube-active] .controls .close-padding {
-  opacity: 0.5;
-  display: none !important; }
-html[data-dftube-active] .controls .text-container {
-  opacity: 0.5;
-  display: none !important; }
-
-html[data-dftube-active] #watch7-sidebar-ads {
-  display: none; }
-
 html[data-dftube-hide-sidebar] #watch7-sidebar-contents,
 html[data-dftube-hide-sidebar] #related {
-	display: none !important;
+  display: none !important;
 }
 
 html[data-dftube-hide-chat] ytd-live-chat-frame {
-	display: none !important;
+  display: none !important;
 }
 
 html[data-dftube-hide-playlist] ytd-playlist-panel-renderer {
-	display: none !important;
+  display: none !important;
 }
 
 html[data-dftube-hide-subbar] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a:is(
@@ -140,9 +30,9 @@ html[data-dftube-hide-subbar] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry
   display: none !important;
 }
 
-html[data-dftube-hide-comments] #watch-discussion,
-html[data-dftube-hide-comments] #comments {
-  display: none !important; }
+html[data-dftube-hide-comments] :is(#watch-discussion, #comments) {
+  display: none !important;
+}
 
 html[data-dftube-hide-shorts-tab] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a:is(
   [href="/shorts"], [href^="/shorts/"], [href^="/shorts?"],
@@ -151,7 +41,7 @@ html[data-dftube-hide-shorts-tab] :is(ytd-guide-entry-renderer, ytd-mini-guide-e
   display: none !important;
 }
 
-/* Match Shorts shelves and the primary thumbnail/title link of a video card. */
+/* Shorts 전용 선반이나 카드의 대표 썸네일·제목 링크만 확인한다. */
 html[data-dftube-hide-short-videos] :is(
   ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts],
   ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2
@@ -169,34 +59,21 @@ html[data-dftube-hide-short-videos] :is(
   display: none !important;
 }
 
-html[data-dftube-hide-related] .ytp-endscreen-content {
+html[data-dftube-hide-related] :is(
+  .ytp-endscreen-content, .ytp-ce-video, .ytp-fullscreen-grid-stills-container,
+  .ytp-fullscreen-grid-main-content, .ytp-fullscreen-grid
+) {
   display: none !important;
 }
 
-html[data-dftube-hide-related] .ytp-ce-video {
+html[data-dftube-hide-merch] :is(ytd-merch-shelf-renderer, .ytd-merch-shelf-renderer) {
   display: none !important;
-}
-
-html[data-dftube-hide-related] .ytp-fullscreen-grid-stills-container {
-  display: none !important;
-}
-
-html[data-dftube-hide-related] .ytp-fullscreen-grid-main-content {
-  display: none !important;
-}
-
-html[data-dftube-hide-related] .ytp-fullscreen-grid {
-  display: none !important;
-}
-
-html[data-dftube-hide-merch] .ytd-merch-shelf-renderer {
-	display: none !important;
 }
 
 html[data-dftube-hide-bell] #buttons ytd-notification-topbar-button-renderer {
-	display: none !important;
+  display: none !important;
 }
 
 html[data-dftube-hide-non-lists] ytd-guide-section-renderer:nth-child(n+2) {
-	display: none !important;
+  display: none !important;
 }
