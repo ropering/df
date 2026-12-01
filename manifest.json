@@ -4,12 +4,12 @@
       "default_popup": "index.html"
    },
    "background": {
-      "service_worker": "service-worker-loader.js",
+      "service_worker": "scripts/background.js",
       "type": "module"
    },
    "content_scripts": [ {
-      "css": [ "css/prehide_feed.css" ],
-      "js": [ "assets/df_youtube.js-loader-24d29c42.js" ],
+      "css": [ "css/content.css" ],
+      "js": [ "scripts/content.js" ],
       "matches": [ "https://www.youtube.com/*", "https://www.youtube.com/?*", "https://www.youtube.com/watch*" ]
    } ],
    "content_security_policy": {
