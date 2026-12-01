@@ -25,6 +25,7 @@
     setFilter("hide-chat", active && flags.hideLiveChat);
     setFilter("hide-subbar", active && flags.hideSubBar);
     setFilter("hide-comments", active && flags.hideComments);
+    setFilter("hide-short-videos", active && flags.hideShortVideos);
     setFilter("hide-shorts-tab", active && flags.hideShorts);
     setFilter("hide-related", active && flags.hideRelated);
     setFilter("hide-merch", active && flags.hideMerch);
@@ -110,17 +111,6 @@
     if (anchor && patchAnchor(anchor)) event.stopImmediatePropagation();
   }
 
-  function filterShorts() {
-    for (const shelf of document.querySelectorAll("ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer:has(h2>yt-icon:not([hidden])), grid-shelf-view-model:has(ytm-shorts-lockup-view-model)")) {
-      shelf.remove();
-    }
-    for (const thumbnail of document.querySelectorAll("ytd-video-renderer ytd-thumbnail a, ytd-grid-video-renderer ytd-thumbnail a, ytm-video-with-context-renderer a.media-item-thumbnail-container")) {
-      if (thumbnail.href.includes("shorts")) {
-        thumbnail.closest("ytd-video-renderer, ytd-grid-video-renderer, ytm-video-with-context-renderer")?.remove();
-      }
-    }
-  }
-
   function cancelWork() {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
@@ -137,7 +127,6 @@
       const nodes = [...pendingNodes];
       pendingNodes.clear();
       if (!options?.active || paused) return;
-      if (options.visibility.hideShortVideos) filterShorts();
       applyAutoplay();
       applyPlaylists(nodes);
     });

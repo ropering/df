@@ -113,3 +113,23 @@ test("corrected links bypass the cached SPA command without cancelling browser n
   page.window.emit("click", { type: "click", button: 0, composedPath: () => [plain],
     stopImmediatePropagation() { assert.fail("normal links must remain native YouTube links"); } });
 });
+
+
+test("Shorts and subscriptions independently enable reversible path-based styles", () => {
+  const page = fixture(source, { visibility: { hideShortVideos: true } });
+  page.start();
+  page.flush();
+  assert.ok(page.attributes.has("data-dftube-hide-short-videos"));
+  assert.ok(!page.attributes.has("data-dftube-hide-shorts-tab"));
+  page.update({ visibility: { hideShorts: true, hideSubBar: true } });
+  assert.ok(!page.attributes.has("data-dftube-hide-short-videos"));
+  assert.ok(page.attributes.has("data-dftube-hide-shorts-tab"));
+  assert.ok(page.attributes.has("data-dftube-hide-subbar"));
+  page.update({ active: false });
+  assert.ok(!page.attributes.has("data-dftube-hide-shorts-tab"));
+  assert.ok(!page.attributes.has("data-dftube-hide-subbar"));
+  assert.ok(styles.includes('[href^="/shorts/"]'));
+  assert.ok(styles.includes('[href="/feed/subscriptions"]'));
+  assert.doesNotMatch(styles, /\[href\*="shorts"\]|data-dftube-hide-(shorts-tab|subbar)[^{}]*:nth-child/);
+  assert.doesNotMatch(source, /\.remove\(\)/);
+});

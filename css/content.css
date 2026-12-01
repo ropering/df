@@ -142,23 +142,11 @@ html[data-dftube-hide-playlist] ytd-playlist-panel-renderer {
 	display: none !important;
 }
 
-html[data-dftube-hide-subbar] #trending-guide-item {
-  display: none;
-}
-
-
-html[data-dftube-hide-subbar] #appbar-nav li:nth-child(2) {
-  display: none !important;
-}
-
-
-
-
-html[data-dftube-hide-subbar] ytd-guide-section-renderer:nth-child(2) {
-  display: none;
-}
-
-html[data-dftube-hide-subbar] ytd-mini-guide-renderer #items ytd-mini-guide-entry-renderer:nth-child(3) {
+html[data-dftube-hide-subbar] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a:is(
+  [href="/feed/subscriptions"], [href^="/feed/subscriptions?"], [href="/feed/subscriptions/"],
+  [href="https://www.youtube.com/feed/subscriptions"], [href^="https://www.youtube.com/feed/subscriptions?"],
+  [href="https://www.youtube.com/feed/subscriptions/"]
+)) {
   display: none !important;
 }
 
@@ -166,22 +154,29 @@ html[data-dftube-hide-comments] #watch-discussion,
 html[data-dftube-hide-comments] #comments {
   display: none !important; }
 
-html[data-dftube-hide-shorts-tab] #trending-guide-item {
-	display: none;
+html[data-dftube-hide-shorts-tab] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a:is(
+  [href="/shorts"], [href^="/shorts/"], [href^="/shorts?"],
+  [href="https://www.youtube.com/shorts"], [href^="https://www.youtube.com/shorts/"], [href^="https://www.youtube.com/shorts?"]
+)) {
+  display: none !important;
 }
 
-
-html[data-dftube-hide-shorts-tab] #appbar-nav li:nth-child(2) {
-	display: none !important;
-}
-
-
-html[data-dftube-hide-shorts-tab] ytd-guide-section-renderer:nth-child(1) #items > ytd-guide-entry-renderer:nth-child(2) {
-	display: none;
-}
-
-html[data-dftube-hide-shorts-tab] ytd-mini-guide-renderer #items ytd-mini-guide-entry-renderer:nth-child(2) {
-	display: none !important;
+/* Match Shorts shelves and the primary thumbnail/title link of a video card. */
+html[data-dftube-hide-short-videos] :is(
+  ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts],
+  ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2
+),
+html[data-dftube-hide-short-videos] :is(ytd-rich-shelf-renderer, grid-shelf-view-model):has(
+  ytd-reel-item-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2
+),
+html[data-dftube-hide-short-videos] :is(
+  ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, yt-lockup-view-model,
+  ytm-video-with-context-renderer
+):has(:is(
+  a#thumbnail, ytd-thumbnail a, a#video-title, a#video-title-link, h3 a,
+  a.media-item-thumbnail-container, a.yt-lockup-view-model__content-image
+):is([href^="/shorts/"], [href^="https://www.youtube.com/shorts/"])) {
+  display: none !important;
 }
 
 html[data-dftube-hide-related] .ytp-endscreen-content {
