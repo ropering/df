@@ -4,6 +4,11 @@
   const root = document.documentElement;
   let options;
   let savedLinks = [];
+  let observer = null;
+  let frame = null;
+  let paused = false;
+  let optionsVersion = 0;
+  const pendingNodes = new Set();
 
   function setFilter(name, enabled) {
     root.toggleAttribute("data-dftube-" + name, Boolean(enabled));
@@ -52,16 +57,14 @@
 
   function applyPlaylists() {
     if (options.disablePlaylists) {
-      setTimeout(() => {
-        if (savedLinks.length) return;
-        for (const anchor of document.querySelectorAll("a[href]")) {
-          savedLinks.push([anchor, anchor.href]);
-          const marker = anchor.href.indexOf("&list=");
-          if (marker >= 0 && anchor.href.includes("watch?v=")) {
-            anchor.href = anchor.href.slice(0, marker);
-          }
+      if (savedLinks.length) return;
+      for (const anchor of document.querySelectorAll("a[href]")) {
+        savedLinks.push([anchor, anchor.href]);
+        const marker = anchor.href.indexOf("&list=");
+        if (marker >= 0 && anchor.href.includes("watch?v=")) {
+          anchor.href = anchor.href.slice(0, marker);
         }
-      }, 1500);
+      }
     } else {
       for (const [anchor, href] of savedLinks) anchor.href = href;
       savedLinks = [];
@@ -79,38 +82,87 @@
     }
   }
 
-  function waitForPage() {
-    setTimeout(() => {
-      const progress = document.querySelector("yt-page-navigation-progress #progress");
-      if (document.readyState === "complete" &&
-          (progress ? ["", "scaleX(1)"].includes(progress.style.transform) : document.body.classList.contains("page-loaded"))) {
-        if (options.active) {
-          applyAutoplay();
-          applyPlaylists();
+  function cancelWork() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    pendingNodes.clear();
+  }
+
+  function schedule(node) {
+    if (!options?.active || paused) return;
+    if (node === document) pendingNodes.clear();
+    if (!pendingNodes.has(document)) pendingNodes.add(node);
+    if (frame !== null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      const nodes = [...pendingNodes];
+      pendingNodes.clear();
+      if (!options?.active || paused) return;
+      if (options.visibility.hideShortVideos) filterShorts();
+      applyAutoplay();
+      applyPlaylists(nodes);
+    });
+  }
+
+  function reconcilePage() {
+    if (!options || paused) return;
+    cancelWork();
+    applyStyles();
+    if (options.active) schedule(document);
+  }
+
+  function observePage() {
+    if (observer || paused || !options?.active) return;
+    observer = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes") {
+          schedule(record.target);
+        } else {
+          for (const node of record.addedNodes) {
+            if (node.nodeType === 1) schedule(node);
+          }
         }
-      } else {
-        applyOptions(options);
       }
-    }, 250);
+    });
+    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
+  }
+
+  function stopObserving() {
+    observer?.disconnect();
+    observer = null;
+    cancelWork();
   }
 
   function applyOptions(next) {
     options = next;
-    applyStyles();
-    if (options.active) {
-      if (options.visibility.hideShortVideos) filterShorts();
-      waitForPage();
-    }
+    if (options.active) observePage();
+    else stopObserving();
+    reconcilePage();
   }
 
   function refreshOptions() {
+    const version = ++optionsVersion;
     chrome.runtime.sendMessage({ query: "get options" }, response => {
-      if (!chrome.runtime.lastError && response?.options) applyOptions(response.options);
+      if (chrome.runtime.lastError || version !== optionsVersion || !response?.options) return;
+      applyOptions(response.options);
     });
   }
 
+  document.addEventListener("yt-navigate-finish", reconcilePage);
+  window.addEventListener("popstate", reconcilePage);
+  window.addEventListener("pagehide", () => {
+    paused = true;
+    stopObserving();
+  });
+  window.addEventListener("pageshow", () => {
+    paused = false;
+    observePage();
+    reconcilePage();
+  });
+
   chrome.runtime.onMessage.addListener(message => {
     if ((message.query === "update view" || message.query === "page updated") && message.options) {
+      optionsVersion++;
       applyOptions(message.options);
     }
   });

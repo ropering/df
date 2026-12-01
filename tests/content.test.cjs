@@ -21,3 +21,35 @@ test("manifest injects the readable content entry points directly", () => {
     assert.ok(styles.includes(selector), selector);
   }
 });
+
+const { fixture } = require("./helpers/content-fixture.cjs");
+
+test("SPA updates and DOM changes share one observer and one cancellable frame", () => {
+  const page = fixture(source);
+  page.start();
+  for (let index = 0; index < 15; index++) {
+    page.document.emit("yt-navigate-finish");
+    page.window.emit("popstate");
+    page.mutate({ type: "childList", addedNodes: [{ nodeType: 1 }] });
+  }
+  assert.equal(page.frames.size, 1);
+  assert.equal(page.observers.size, 1);
+  assert.equal(page.document.listenerCount("yt-navigate-finish"), 1);
+  page.update({ active: false });
+  assert.equal(page.frames.size, 0);
+  assert.equal(page.observers.size, 0);
+  page.update({ active: true });
+  page.window.emit("pagehide");
+  assert.equal(page.frames.size + page.observers.size, 0);
+  page.window.emit("pageshow");
+  page.flush();
+  assert.equal(page.frames.size, 0);
+  assert.equal(page.observers.size, 1);
+});
+
+test("a late initial response cannot override newer options", () => {
+  const page = fixture(source, { active: false });
+  page.update({ active: true });
+  page.start();
+  assert.equal(page.attributes.has("data-dftube-active"), true);
+});
