@@ -55,3 +55,53 @@ test("worker storage read and write rejections do not poison future requests", a
   assert.equal((await service.request(change)).visibility.hideFeed,true);
   assert.deepEqual(rows,{[optionPrefix+"visibility.hideFeed"]:true});
 });
+
+test("multiple open windows refresh from sync and suppress out-of-date snapshots", async () => {
+  const pending=[];
+  const send=()=>new Promise(resolve=>pending.push(resolve));
+  const first=popup(send), second=popup(send);
+  const firstRefresh=first.state.refresh();
+  const external = {[optionPrefix+"visibility.hideFeed"]:{newValue:true}};
+  await first.state.storageChanged(external, "local");
+  await first.state.storageChanged({other:{}}, "sync");
+  await first.state.storageChanged(external, "sync");
+  await first.state.storageChanged(external, "sync");
+  const secondRefresh=second.state.storageChanged(external, "sync");
+  assert.equal(pending.length,2);
+  pending[0]({options:initial}); pending[1]({options:changed});
+  await secondRefresh;
+  assert.deepEqual(first.rendered,[]);
+  assert.equal(pending.length,3);
+  pending[2]({options:changed});
+  await firstRefresh;
+  assert.deepEqual(first.rendered,[changed]); assert.deepEqual(second.rendered,[changed]);
+});
+
+test("sync received during a write triggers one read and never replays the write", async () => {
+  const requests=[], pending=[];
+  const {state,rendered}=popup(q=>{requests.push(q.query);return new Promise(r=>pending.push(r));});
+  const writing=state.set(change);
+  await state.storageChanged({[optionPrefix+"active"]:{}}, "sync");
+  pending[0]({options:changed});await Promise.resolve();
+  assert.deepEqual(rendered,[]);
+  assert.deepEqual(requests,["set visibility","get options"]);
+  const latest={...changed,active:false};
+  pending[1]({options:latest});await writing;
+  assert.deepEqual(rendered,[latest]);
+});
+
+test("external refresh preserves failed write for explicit retry and disposal ignores late results", async () => {
+  let next={error:"write unavailable"},last;
+  const {state,rendered,errors}=popup(async req=>{last=req;return next;});
+  await state.set(change);
+  next={options:initial};
+  await state.storageChanged({dfYoutubeOptions:{}}, "sync");
+  assert.equal(errors.at(-1),"write unavailable");
+  next={options:changed};await state.retry();assert.equal(last.query,"set visibility");
+  assert.deepEqual(rendered.at(-1),changed);
+  let release;
+  const closing=popup(()=>new Promise(r=>release=r));
+  const pending=closing.state.refresh();
+  closing.state.dispose();release({options:initial});await pending;
+  assert.deepEqual(closing.rendered,[]);
+});

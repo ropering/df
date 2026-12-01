@@ -83,8 +83,9 @@ function bindPopupControls() {
         state.set({query: "set alert", alert: false});
       }
     },
-    showError(message) {
-      label.textContent = message ? "Settings error: " + message + " " : "";
+    showError(message, request) {
+      const action = request?.query === "get options" ? "load" : "save";
+      label.textContent = message ? "Could not " + action + " settings. " + message + " " : "";
       status.hidden = !message;
     },
   });
@@ -101,10 +102,12 @@ function bindPopupControls() {
       state.set({query: "set active", active: item.matches(".activate")});
     }
   }
+  chrome.storage.onChanged.addListener(state.storageChanged);
   retry.onclick = state.retry;
   root.addEventListener("click", click);
   state.refresh();
   return () => {
+    chrome.storage.onChanged.removeListener(state.storageChanged);
     state.dispose();
     root.removeEventListener("click", click);
     status.remove();
