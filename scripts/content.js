@@ -48,11 +48,44 @@
     }
   }
 
-  function applyAutoplay() {
-    const trigger = document.querySelector('.ytp-button[data-tooltip-target-id="ytp-autonav-toggle-button"]');
-    const state = document.querySelector(".ytp-autonav-toggle-button");
-    if (trigger && state && (state.getAttribute("aria-checked") === "true") === options.disableAutoplay) {
-      trigger.click();
+  const autoplaySelector = '.ytp-button[data-tooltip-target-id="ytp-autonav-toggle-button"]';
+  let autoplay = null;
+
+  function autoplayControls() {
+    const player = document.querySelector("#movie_player");
+    const button = player?.querySelector(autoplaySelector);
+    if (!button) return null;
+    const state = button.hasAttribute("aria-checked") ? button :
+      button.querySelector(".ytp-autonav-toggle-button[aria-checked]");
+    return state ? { button, state } : null;
+  }
+
+  function recordAutoplayChoice(event) {
+    if (!event.isTrusted || !autoplay) return;
+    if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+    if (event.composedPath().includes(autoplay.button)) autoplay.userChanged = true;
+  }
+
+  function applyAutoplay(nodes) {
+    if (!options.disableAutoplay || !nodes.some(node => node === document ||
+        node.closest?.("#movie_player") || node.querySelector?.("#movie_player"))) return;
+    const controls = autoplayControls();
+    if (!controls) return;
+    if (autoplay?.button !== controls.button || autoplay.state !== controls.state) {
+      autoplay = { ...controls, changed: false, userChanged: false };
+    }
+    if (!autoplay.userChanged && !autoplay.changed && autoplay.state.getAttribute("aria-checked") === "true") {
+      autoplay.changed = true;
+      autoplay.button.click();
+    }
+  }
+
+  function releaseAutoplay() {
+    const entry = autoplay;
+    autoplay = null;
+    if (entry?.changed && !entry.userChanged && entry.button.isConnected &&
+        autoplayControls()?.state === entry.state && entry.state.getAttribute("aria-checked") === "false") {
+      entry.button.click();
     }
   }
 
@@ -127,7 +160,7 @@
       const nodes = [...pendingNodes];
       pendingNodes.clear();
       if (!options?.active || paused) return;
-      applyAutoplay();
+      applyAutoplay(nodes);
       applyPlaylists(nodes);
     });
   }
@@ -157,7 +190,7 @@
         }
       }
     });
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href"] });
+    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href", "aria-checked", "data-tooltip-target-id"] });
   }
 
   function stopObserving() {
@@ -168,6 +201,7 @@
 
   function applyOptions(next) {
     options = next;
+    if (!options.active || !options.disableAutoplay) releaseAutoplay();
     if (!options.active || !options.disablePlaylists) restorePlaylists();
     if (options.active) observePage();
     else stopObserving();
@@ -182,6 +216,8 @@
     });
   }
 
+  window.addEventListener("click", recordAutoplayChoice, true);
+  window.addEventListener("keydown", recordAutoplayChoice, true);
   for (const type of ["click", "auxclick", "keydown", "keyup"]) {
     window.addEventListener(type, useNativePlaylistLink, true);
   }

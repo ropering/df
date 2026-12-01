@@ -133,3 +133,47 @@ test("Shorts and subscriptions independently enable reversible path-based styles
   assert.doesNotMatch(styles, /\[href\*="shorts"\]|data-dftube-hide-(shorts-tab|subbar)[^{}]*:nth-child/);
   assert.doesNotMatch(source, /\.remove\(\)/);
 });
+
+function addPlayer(page, initial) {
+  let value = initial, clicks = 0;
+  const button = {
+    isConnected: true,
+    hasAttribute: name => name === "aria-checked",
+    getAttribute: () => value,
+    click() { clicks++; value = value === "true" ? "false" : "true"; },
+  };
+  const player = { nodeType: 1, closest: () => player, querySelector: () => button };
+  page.document.querySelector = selector => selector === "#movie_player" ? player : null;
+  return { button, player, clicks: () => clicks, value: () => value };
+}
+
+test("autoplay leaves personal off and unknown states untouched, restores only an owned change", () => {
+  for (const value of ["false", "mixed", null]) {
+    const page = fixture(source);
+    const control = addPlayer(page, value);
+    page.start(); page.flush(); page.update({ active: false });
+    assert.equal(control.clicks(), 0);
+  }
+  const page = fixture(source, { disableAutoplay: false });
+  const control = addPlayer(page, "true");
+  page.start(); page.flush();
+  assert.equal(control.clicks(), 0);
+  page.update({ disableAutoplay: true }); page.flush();
+  assert.equal(control.value(), "false");
+  page.update({ disableAutoplay: false }); page.flush();
+  assert.equal(control.value(), "true");
+});
+
+test("late autoplay control is handled once and a trusted manual choice wins", () => {
+  const page = fixture(source);
+  page.start(); page.flush();
+  const control = addPlayer(page, "true");
+  page.mutate({ type: "childList", addedNodes: [control.player] }); page.flush();
+  assert.equal(control.clicks(), 1);
+  page.window.emit("click", {type: "click", isTrusted: true, composedPath: () => [control.button]});
+  control.button.click();
+  page.document.emit("yt-navigate-finish"); page.flush();
+  page.update({ active: false }); page.flush();
+  assert.equal(control.clicks(), 2);
+  assert.equal(control.value(), "true");
+});
