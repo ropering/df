@@ -22,6 +22,12 @@ function readField(options, field) {
   return key ? options?.[group]?.[key] : options?.[group];
 }
 
+function assignField(options, field, value) {
+  const [group, key] = field.split(".");
+  if (key) options[group][key] = value;
+  else options[group] = value;
+}
+
 function decode(data) {
   const options = { visibility: {} };
   for (const field of fields) {
@@ -29,9 +35,7 @@ function decode(data) {
     const legacy = readField(data[legacyKey], field);
     const value = typeof modern === "boolean" ? modern
       : typeof legacy === "boolean" ? legacy : readField(defaults, field);
-    const [group, key] = field.split(".");
-    if (key) options[group][key] = value;
-    else options[group] = value;
+    assignField(options, field, value);
   }
   return options;
 }
@@ -75,7 +79,13 @@ export function createSettings(storage) {
     if (!fields.includes(field) || typeof value !== "boolean") throw new Error("Invalid setting");
     if (readField(current, field) === value) return current;
     await storage.set({ [optionPrefix + field]: value });
-    return read();
+    try {
+      return await read();
+    } catch {
+      // The write already succeeded. Return the last confirmed snapshot with its saved value.
+      assignField(current, field, value);
+      return current;
+    }
   }
 
   return {

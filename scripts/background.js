@@ -42,7 +42,10 @@ getOptions().then(updateIcon).catch(console.error);
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!isSettingsRequest(request)) return;
-  settings.request(request).then(options => sendResponse({options})).catch(console.error);
+  settings.request(request).then(
+    options => sendResponse({options}),
+    error => sendResponse({error: error.message || String(error)}),
+  );
   return true;
 });
 

@@ -63,3 +63,21 @@ test("a sync event received during a pending read discards its stale snapshot", 
   service.invalidate(); release();
   assert.equal((await pending).active, false);
 });
+
+test("successful writes remain confirmed when the follow-up refresh fails", async () => {
+  const {storage, rows, writes} = memory({[legacyKey]: {visibility: {hideRecommended: true}}});
+  const originalGet = storage.get;
+  let reads = 0;
+  storage.get = async keys => {
+    if (++reads === 2) throw new Error("refresh unavailable");
+    return originalGet(keys);
+  };
+  const service = createSettings(storage);
+  const confirmed = await service.request(visibility("hideFeed", true));
+  assert.equal(reads, 2);
+  assert.equal(confirmed.visibility.hideFeed, true);
+  assert.equal(confirmed.visibility.hideRecommended, true);
+  assert.equal(rows[optionPrefix + "visibility.hideFeed"], true);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(await service.request(get), confirmed);
+});
