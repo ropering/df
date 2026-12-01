@@ -203,3 +203,33 @@ test("notification title restoration does not cross a navigation", () => {
   assert.equal(page.document.title, "Original");
   assert.doesNotMatch(styles, /ytd-notification-topbar-button-renderer:nth-child/);
 });
+
+test("home hiding fails open on missing, invalid and failed settings responses", () => {
+  for (const response of [undefined, {error: "storage failed"}, {options: {active: true, visibility: null}}]) {
+    const page = fixture(source);
+    assert.ok(!page.attributes.has("data-dftube-hide-feed"));
+    page.respond(response);
+    assert.ok(!page.attributes.has("data-dftube-hide-feed"));
+    assert.equal(page.observers.size + page.frames.size, 0);
+  }
+  assert.doesNotMatch(styles, /data-dftube-show-feed|html:not\(/);
+});
+
+test("home with query parameters hides on request, and navigation and inactive state restore native display", () => {
+  const page = fixture(source, { visibility: { hideFeed: true, hideRecommended: true } });
+  page.location.search = "?hl=ko";
+  page.document.querySelectorAll = selector => {
+    assert.ok(!selector.includes("#title"), "retired recommendation title logic should never run");
+    return [];
+  };
+  page.start();
+  assert.ok(page.attributes.has("data-dftube-hide-feed"));
+  page.location.pathname = "/feed/subscriptions";
+  page.document.emit("yt-navigate-finish");
+  assert.ok(!page.attributes.has("data-dftube-hide-feed"));
+  page.location.pathname = "/";
+  page.window.emit("popstate");
+  assert.ok(page.attributes.has("data-dftube-hide-feed"));
+  page.update({ active: false });
+  assert.equal(page.attributes.size, 0);
+});

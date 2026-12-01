@@ -18,8 +18,7 @@
     const active = options.active;
     const flags = options.visibility;
     setFilter("active", active);
-    setFilter("show-feed", !active || !flags.hideFeed);
-    setFilter("hide-feed", active && flags.hideFeed);
+    setFilter("hide-feed", active && flags.hideFeed && location.pathname === "/");
     setFilter("hide-sidebar", active && flags.hideSidebar);
     setFilter("hide-playlist", active && flags.hidePlaylist);
     setFilter("hide-chat", active && flags.hideLiveChat);
@@ -33,17 +32,6 @@
     setFilter("hide-non-lists", active && flags.hideNonLists);
 
     reconcileTitle();
-    if (active && flags.hideRecommended && !flags.hideFeed && location.href === "https://www.youtube.com/") {
-      for (const title of document.querySelectorAll("span#title")) {
-        if (title.innerHTML === "Recommended") {
-          title.closest(".ytd-item-section-renderer")?.classList.add("dfyoutube_hidden");
-        }
-      }
-    } else {
-      for (const section of document.querySelectorAll(".dfyoutube_hidden")) {
-        section.classList.remove("dfyoutube_hidden");
-      }
-    }
   }
 
   let titleChange = null;
@@ -238,10 +226,22 @@
 
   function refreshOptions() {
     const version = ++optionsVersion;
-    chrome.runtime.sendMessage({ query: "get options" }, response => {
-      if (chrome.runtime.lastError || version !== optionsVersion || !response?.options) return;
-      applyOptions(response.options);
-    });
+    const receive = (result, failed) => {
+      if (version !== optionsVersion) return;
+      const next = result?.options;
+      if (failed || typeof next?.active !== "boolean" || !next.visibility || typeof next.visibility !== "object") {
+        applyOptions({ active: false, visibility: {} });
+      } else {
+        applyOptions(next);
+      }
+    };
+    try {
+      chrome.runtime.sendMessage({ query: "get options" }, response => {
+        receive(response, Boolean(chrome.runtime.lastError));
+      });
+    } catch {
+      receive(null, true);
+    }
   }
 
   window.addEventListener("click", recordAutoplayChoice, true);

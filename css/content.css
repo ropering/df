@@ -1,15 +1,5 @@
-/* Feed visibility during initialization. */
-html:not([data-dftube-show-feed]) #feed,
-html:not([data-dftube-show-feed]) ytd-browse[page-subtype="home"] {
-  display: none;
-}
-
 html[data-dftube-hide-feed] :is(#feed, ytd-browse[page-subtype="home"]) {
   display: none !important;
-}
-
-html[data-dftube-show-feed] :is(#feed, ytd-browse[page-subtype="home"]) {
-  display: block;
 }
 
 html[data-dftube-active] #video-masthead {
