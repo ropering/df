@@ -177,3 +177,29 @@ test("late autoplay control is handled once and a trusted manual choice wins", (
   assert.equal(control.clicks(), 2);
   assert.equal(control.value(), "true");
 });
+
+test("notification prefix follows YouTube title mutations and restores only the owned title", () => {
+  const page = fixture(source, { visibility: { hideNotificationBell: true } });
+  page.document.title = "(4) Music (2025) - YouTube";
+  page.start();
+  assert.equal(page.document.title, "Music (2025) - YouTube");
+  page.document.title = "(9+) 새 영상 (2026)";
+  page.mutate({ type: "characterData", target: { parentNode: { nodeName: "TITLE" } } });
+  assert.equal(page.document.title, "새 영상 (2026)");
+  page.update({ active: false });
+  assert.equal(page.document.title, "(9+) 새 영상 (2026)");
+  page.update({ active: true });
+  page.document.title = "YouTube has renamed this tab (2026)";
+  page.update({ active: false });
+  assert.equal(page.document.title, "YouTube has renamed this tab (2026)");
+});
+
+test("notification title restoration does not cross a navigation", () => {
+  const page = fixture(source, { visibility: { hideNotificationBell: true } });
+  page.document.title = "(3) Original";
+  page.start();
+  page.location.pathname = "/watch";
+  page.update({ active: false });
+  assert.equal(page.document.title, "Original");
+  assert.doesNotMatch(styles, /ytd-notification-topbar-button-renderer:nth-child/);
+});

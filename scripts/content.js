@@ -32,9 +32,7 @@
     setFilter("hide-bell", active && flags.hideNotificationBell);
     setFilter("hide-non-lists", active && flags.hideNonLists);
 
-    if (active && flags.hideNotificationBell) {
-      document.title = document.title.replace(/ *\([0-9]+\)/, "");
-    }
+    reconcileTitle();
     if (active && flags.hideRecommended && !flags.hideFeed && location.href === "https://www.youtube.com/") {
       for (const title of document.querySelectorAll("span#title")) {
         if (title.innerHTML === "Recommended") {
@@ -46,6 +44,31 @@
         section.classList.remove("dfyoutube_hidden");
       }
     }
+  }
+
+  let titleChange = null;
+
+  function reconcileTitle() {
+    const current = document.title;
+    if (titleChange && (current !== titleChange.visible || location.href !== titleChange.url)) {
+      titleChange = null;
+    }
+    if (!options?.active || !options.visibility.hideNotificationBell) {
+      if (titleChange) document.title = titleChange.original;
+      titleChange = null;
+      return;
+    }
+    if (titleChange) return;
+    const visible = current.replace(/^\(\d+\+?\)\s+/, "");
+    if (visible !== current) {
+      titleChange = { original: current, visible, url: location.href };
+      document.title = visible;
+    }
+  }
+
+  function changesTitle(record) {
+    return record.target?.nodeName === "TITLE" || record.target?.parentNode?.nodeName === "TITLE" ||
+      (record.target === document.head && [...(record.addedNodes || [])].some(node => node.nodeName === "TITLE"));
   }
 
   const autoplaySelector = '.ytp-button[data-tooltip-target-id="ytp-autonav-toggle-button"]';
@@ -181,6 +204,10 @@
         }
       }
       for (const record of records) {
+        if (changesTitle(record)) {
+          reconcileTitle();
+          continue;
+        }
         if (record.type === "attributes") {
           schedule(record.target);
         } else {
@@ -190,6 +217,7 @@
         }
       }
     });
+    if (document.head) observer.observe(document.head, { subtree: true, childList: true, characterData: true });
     observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["href", "aria-checked", "data-tooltip-target-id"] });
   }
 

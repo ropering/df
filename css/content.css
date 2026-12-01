@@ -203,7 +203,7 @@ html[data-dftube-hide-merch] .ytd-merch-shelf-renderer {
 	display: none !important;
 }
 
-html[data-dftube-hide-bell] #buttons ytd-notification-topbar-button-renderer:nth-child(4) {
+html[data-dftube-hide-bell] #buttons ytd-notification-topbar-button-renderer {
 	display: none !important;
 }
 
