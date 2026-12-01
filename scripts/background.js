@@ -1,63 +1,16 @@
-const defaultOptions = {
-  active: true,
-  disableAutoplay: true,
-  alert: false,
-  visibility: {
-    hideNotificationBell: false,
-    hideRecommended: false,
-    hideFeed: false,
-    hideSidebar: true,
-    hideSubBar: false,
-    hideRelated: true,
-    hideComments: false,
-    hidePlaylist: false,
-    hideLiveChat: false,
-    hideShorts: false,
-    hideShortVideos: false,
-    hideMerch: false,
-    hideNonLists: false,
-    hideBannerAd: false,
-    hideSponsoredAd: false,
-  },
-  disablePlaylists: false,
-  applyInstantly: true,
-};
+import { createSettings, isSettingsRequest, settingsChanged } from "./settings.js";
 
-const changeLog = {
-  notifyVersion: "1.20.3",
-  changeLog: [
-    "1、Add short videos hide , you can enable it in setting page.",
-    "2、Fix subscription tab hide",
-  ],
-};
+const settings = createSettings(chrome.storage.sync);
+const getOptions = () => settings.request({ query: "get options" });
+let iconState;
 
-function readOptions(defaults, saved) {
-  const options = {};
-  for (const [key, fallback] of Object.entries(defaults)) {
-    const value = saved?.[key];
-    if (typeof fallback === "object") {
-      options[key] = readOptions(fallback, value);
-    } else {
-      options[key] = typeof value === "boolean" ? value : fallback;
-    }
+function updateIcon(options) {
+  const state = options.alert ? "alert" : options.active ? "active" : "inactive";
+  if (state !== iconState) {
+    iconState = state;
+    chrome.action.setIcon({path: chrome.runtime.getURL(`images/df_youtube_icon_${state}_32.png`)});
   }
-  return options;
 }
-
-function setIcon(state) {
-  chrome.action.setIcon({
-    path: chrome.runtime.getURL(`images/df_youtube_icon_${state}_32.png`),
-  });
-}
-
-const optionsReady = chrome.storage.sync.get("dfYoutubeOptions").then((data) => {
-  const options = readOptions(defaultOptions, data.dfYoutubeOptions);
-  if (data.dfYoutubeOptions === undefined) {
-    chrome.storage.sync.set({ dfYoutubeOptions: options });
-  }
-  setIcon(options.alert ? "alert" : options.active ? "active" : "inactive");
-  return options;
-});
 
 function sendToTab(tabId, message) {
   if (tabId > 0) {
@@ -68,48 +21,38 @@ function sendToTab(tabId, message) {
   }
 }
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url !== undefined) {
-    optionsReady.then((options) => {
-      sendToTab(tabId, { query: "page updated", options, url: changeInfo.url });
-    });
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.url !== undefined) {
+    getOptions().then(options => sendToTab(tabId, {query: "page updated", options, url: change.url})).catch(console.error);
   }
 });
 
-function changeOption(request, options) {
-  switch (request.query) {
-    case "set active":
-      options.active = request.active;
-      setIcon(options.active ? "active" : "inactive");
-      break;
-    case "set alert":
-      options.alert = request.alert;
-      setIcon(options.alert ? "alert" : options.active ? "active" : "inactive");
-      break;
-    case "set visibility":
-      if (!Object.hasOwn(defaultOptions.visibility, request.component)) return;
-      options.visibility[request.component] = request.value;
-      break;
-    case "set option":
-      if (!Object.hasOwn(defaultOptions, request.option) || request.option === "visibility") return;
-      options[request.option] = request.value;
-      break;
-    default:
-      return;
-  }
-  chrome.storage.sync.set({ dfYoutubeOptions: options });
-  chrome.tabs.query({}, (tabs) => {
-    for (const tab of tabs) sendToTab(tab.id, { query: "update view", options });
-  });
-}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (!settingsChanged(changes, area)) return;
+  settings.invalidate();
+  getOptions().then(options => {
+    updateIcon(options);
+    chrome.tabs.query({}, tabs => {
+      for (const tab of tabs) sendToTab(tab.id, {query: "update view", options});
+    });
+  }).catch(console.error);
+});
+
+getOptions().then(updateIcon).catch(console.error);
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.query === "get options") {
-    optionsReady.then((options) => sendResponse({ options }));
-    return true;
-  }
-  optionsReady.then((options) => changeOption(request, options));
+  if (!isSettingsRequest(request)) return;
+  settings.request(request).then(options => sendResponse({options})).catch(console.error);
+  return true;
 });
+
+const changeLog = {
+  notifyVersion: "1.20.3",
+  changeLog: [
+    "1、Add short videos hide , you can enable it in setting page.",
+    "2、Fix subscription tab hide",
+  ],
+};
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason !== "update") return;
