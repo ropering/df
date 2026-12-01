@@ -53,3 +53,63 @@ test("a late initial response cannot override newer options", () => {
   page.start();
   assert.equal(page.attributes.has("data-dftube-active"), true);
 });
+
+function anchor(initial) {
+  let href = initial;
+  return {
+    nodeType: 1, isConnected: true,
+    matches: selector => selector === "a" || selector === "a[href]",
+    getAttribute: name => name === "href" ? href : null,
+    setAttribute(name, value) { if (name === "href") href = value; },
+    querySelectorAll: () => [],
+  };
+}
+
+test("playlist rewrites only local watch URLs and restores exact relative attributes", () => {
+  const page = fixture(source, { disablePlaylists: true });
+  const originals = [
+    "/watch?index=2&list=PL&v=abc&t=50&start_radio=1&si=q#time",
+    "/playlist?list=PL", "/watch?list=PL", "https://example.com/watch?v=abc&list=q", "/watch?v=plain",
+  ];
+  const links = originals.map(anchor);
+  page.document.querySelectorAll = selector => selector === "a[href]" ? links : [];
+  page.start();
+  page.flush();
+  assert.equal(links[0].getAttribute("href"), "https://www.youtube.com/watch?v=abc&t=50&si=q#time");
+  assert.deepEqual(links.slice(1).map(link => link.getAttribute("href")), originals.slice(1));
+  page.update({ active: false });
+  assert.deepEqual(links.map(link => link.getAttribute("href")), originals);
+});
+
+test("playlist processing follows recycled and dynamically added links without restoring stale URLs", () => {
+  const page = fixture(source, { disablePlaylists: true });
+  page.start();
+  page.flush();
+  const link = anchor("/watch?v=old&list=p");
+  page.mutate({ type: "childList", addedNodes: [link] });
+  page.flush();
+  link.setAttribute("href", "/watch?v=new&list=q&t=14");
+  page.mutate({ type: "attributes", target: link });
+  page.flush();
+  assert.equal(link.getAttribute("href"), "https://www.youtube.com/watch?v=new&t=14");
+  link.setAttribute("href", "/watch?v=newest");
+  page.update({ disablePlaylists: false });
+  assert.equal(link.getAttribute("href"), "/watch?v=newest");
+});
+
+test("corrected links bypass the cached SPA command without cancelling browser navigation", () => {
+  const page = fixture(source, { disablePlaylists: true });
+  page.start();
+  const link = anchor("/watch?v=1&list=x");
+  for (const [type, extra] of [["click", {button: 0}], ["click", {button: 0, ctrlKey: true}],
+    ["auxclick", {button: 1}], ["keydown", {key: "Enter"}], ["keyup", {key: "Enter"}]]) {
+    let stopped = false;
+    page.window.emit(type, { type, ...extra, composedPath: () => [link], stopImmediatePropagation() { stopped = true; },
+      preventDefault() { assert.fail("the native link action must be preserved"); } });
+    assert.ok(stopped, type);
+  }
+  assert.equal(link.getAttribute("href"), "https://www.youtube.com/watch?v=1");
+  const plain = anchor("/watch?v=2");
+  page.window.emit("click", { type: "click", button: 0, composedPath: () => [plain],
+    stopImmediatePropagation() { assert.fail("normal links must remain native YouTube links"); } });
+});

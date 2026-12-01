@@ -3,7 +3,7 @@
 
   const root = document.documentElement;
   let options;
-  let savedLinks = [];
+  const savedLinks = new Map();
   let observer = null;
   let frame = null;
   let paused = false;
@@ -55,20 +55,59 @@
     }
   }
 
-  function applyPlaylists() {
-    if (options.disablePlaylists) {
-      if (savedLinks.length) return;
-      for (const anchor of document.querySelectorAll("a[href]")) {
-        savedLinks.push([anchor, anchor.href]);
-        const marker = anchor.href.indexOf("&list=");
-        if (marker >= 0 && anchor.href.includes("watch?v=")) {
-          anchor.href = anchor.href.slice(0, marker);
-        }
-      }
-    } else {
-      for (const [anchor, href] of savedLinks) anchor.href = href;
-      savedLinks = [];
+  function withoutPlaylist(raw) {
+    let url;
+    try {
+      url = new URL(raw, document.baseURI);
+    } catch {
+      return null;
     }
+    if (url.origin !== location.origin || url.pathname !== "/watch" ||
+        !url.searchParams.get("v") || !url.searchParams.has("list")) return null;
+    for (const name of ["list", "index", "start_radio"]) url.searchParams.delete(name);
+    return url.href;
+  }
+
+  function patchAnchor(anchor) {
+    const current = anchor.getAttribute("href");
+    const previous = savedLinks.get(anchor);
+    if (previous && current === previous.replacement) return true;
+    savedLinks.delete(anchor);
+    const replacement = current && withoutPlaylist(current);
+    if (!replacement) return false;
+    savedLinks.set(anchor, { original: current, replacement });
+    anchor.setAttribute("href", replacement);
+    return true;
+  }
+
+  function restoreAnchor(anchor, entry) {
+    if (anchor.getAttribute("href") === entry.replacement) {
+      anchor.setAttribute("href", entry.original);
+    }
+    savedLinks.delete(anchor);
+  }
+
+  function restorePlaylists() {
+    for (const [anchor, entry] of savedLinks) restoreAnchor(anchor, entry);
+  }
+
+  function applyPlaylists(nodes) {
+    if (!options.disablePlaylists) return;
+    for (const node of nodes) {
+      if (node.matches?.("a")) patchAnchor(node);
+      for (const anchor of node.querySelectorAll?.("a[href]") || []) patchAnchor(anchor);
+    }
+  }
+
+  // YouTube can navigate using its cached playlist command even after href changes.
+  // Let the browser handle the corrected link, including keyboard and new-tab gestures.
+  function useNativePlaylistLink(event) {
+    if (!options?.active || !options.disablePlaylists || paused) return;
+    if (event.type.startsWith("key") && event.key !== "Enter") return;
+    if (event.type === "click" && event.button !== 0) return;
+    if (event.type === "auxclick" && event.button !== 1) return;
+    const anchor = event.composedPath().find(node => node.matches?.("a[href]"));
+    if (anchor && patchAnchor(anchor)) event.stopImmediatePropagation();
   }
 
   function filterShorts() {
@@ -114,6 +153,11 @@
   function observePage() {
     if (observer || paused || !options?.active) return;
     observer = new MutationObserver(records => {
+      if (savedLinks.size && records.some(record => record.removedNodes?.length)) {
+        for (const [anchor, entry] of savedLinks) {
+          if (!anchor.isConnected) restoreAnchor(anchor, entry);
+        }
+      }
       for (const record of records) {
         if (record.type === "attributes") {
           schedule(record.target);
@@ -135,6 +179,7 @@
 
   function applyOptions(next) {
     options = next;
+    if (!options.active || !options.disablePlaylists) restorePlaylists();
     if (options.active) observePage();
     else stopObserving();
     reconcilePage();
@@ -148,6 +193,9 @@
     });
   }
 
+  for (const type of ["click", "auxclick", "keydown", "keyup"]) {
+    window.addEventListener(type, useNativePlaylistLink, true);
+  }
   document.addEventListener("yt-navigate-finish", reconcilePage);
   window.addEventListener("popstate", reconcilePage);
   window.addEventListener("pagehide", () => {

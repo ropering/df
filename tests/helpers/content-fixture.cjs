@@ -28,6 +28,7 @@ function fixture(source, initial = {}) {
   const document = Object.assign(eventTarget(), {
     documentElement: root,
     title: "YouTube",
+    baseURI: "https://www.youtube.com/",
     querySelector: () => null,
     querySelectorAll: () => [],
   });
