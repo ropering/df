@@ -1,0 +1,4 @@
+/* 두 번째 자식 요소부터 모두 숨긴다.*/
+ytd-guide-section-renderer:nth-child(n+2) {
+	display: none !important;
+}

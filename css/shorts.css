@@ -1,0 +1,18 @@
+/* 이전 YouTube 레이아웃에서 쓰던 선택자 */
+#trending-guide-item {
+	display: none;
+}
+
+/* 이전 YouTube 레이아웃에서 쓰던 선택자 */
+#appbar-nav li:nth-child(2) {
+	display: none !important;
+}
+
+/* 제목이 있는 사이드바 */
+ytd-guide-section-renderer:nth-child(1) #items > ytd-guide-entry-renderer:nth-child(2) {
+	display: none;
+}
+/* 개발자 도구를 열면 사이드바 제목이 사라진다. */
+ytd-mini-guide-renderer #items ytd-mini-guide-entry-renderer:nth-child(2) {
+	display: none !important;
+}

@@ -1,0 +1,41 @@
+{
+   "action": {
+      "default_icon": "images/df_youtube_icon_active_32.png",
+      "default_popup": "index.html"
+   },
+   "background": {
+      "service_worker": "service-worker-loader.js",
+      "type": "module"
+   },
+   "content_scripts": [ {
+      "css": [ "css/prehide_feed.css" ],
+      "js": [ "assets/df_youtube.js-loader-24d29c42.js" ],
+      "matches": [ "https://www.youtube.com/*", "https://www.youtube.com/?*", "https://www.youtube.com/watch*" ]
+   } ],
+   "content_security_policy": {
+   },
+   "description": "Allow yourself to focus while using YouTube™ for work, recreation or education.",
+   "icons": {
+      "128": "images/icon_128.png",
+      "16": "images/icon_16.png",
+      "32": "images/icon_32.png",
+      "48": "images/icon_48.png"
+   },
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAszaMkNBaV4/tTOH0iwe38sUWmA7LzYaWfEesGkNHIEEQyut+89D88IhzDNOZFIasK1x1UgiCpWwP5Jxb+w08Y3IS0k3yCs5bXPEMjxHYfddLk3iiCm5iAst+8Hx4kKqnI7jj3lgaFR4/ZH8pCiJkYHBWsgsO33C3nEA16f5C2t1Cu3kyIqBKhMk0mLXXwsF1218pJxSeAxGeE2Q5V9HUkc0EjmooG4Zro4+AR1qVbfQvo0jULl3CTpzMH89vI6BQKfKsTpQQsoWSJK5E0LP8uhEIPWDZB38Sdvuagx+FAhVhYLVxp0KqNEbAoCGkqVoB0J7DkZypXcDwAyOLIlqmbwIDAQAB",
+   "manifest_version": 3,
+   "name": "DF Tube New (Distraction Free for YouTube™)",
+   "options_page": "index.html",
+   "permissions": [ "storage", "tabs", "notifications" ],
+   "short_name": "DFTube",
+   "update_url": "https://clients2.google.com/service/update2/crx",
+   "version": "1.21.2",
+   "web_accessible_resources": [ {
+      "matches": [ "\u003Call_urls>" ],
+      "resources": [ "images/*.*", "css/*.*", "scripts/*.js", "content/*.html" ],
+      "use_dynamic_url": false
+   }, {
+      "matches": [ "https://www.youtube.com/*", "https://www.youtube.com/*", "https://www.youtube.com/*" ],
+      "resources": [ "assets/df_youtube.js-57294e18.js" ],
+      "use_dynamic_url": false
+   } ]
+}
