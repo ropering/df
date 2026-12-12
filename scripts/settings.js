@@ -44,17 +44,26 @@ export function settingsChanged(changes, area) {
   return area === "sync" && Object.keys(changes).some(key => storageKeys.includes(key));
 }
 
-const queries = new Set(["get options", "set active", "set alert", "set option", "set visibility"]);
+const queries = new Set(["get options", "set active", "set alert", "set option", "set visibility", "set options"]);
 export const isSettingsRequest = request => queries.has(request?.query);
 
-function mutation(request) {
+function collectUpdates(request) {
+  if (request.query === "set options") {
+    if (!request.values || typeof request.values !== "object") throw new Error("Invalid setting");
+    const pairs = [];
+    for (const [field, value] of Object.entries(request.values)) {
+      if (!fields.includes(field) || typeof value !== "boolean") throw new Error("Invalid setting");
+      pairs.push([field, value]);
+    }
+    return pairs;
+  }
   switch (request.query) {
-    case "set visibility": return ["visibility." + request.component, request.value];
-    case "set active": return ["active", request.active];
-    case "set alert": return ["alert", request.alert];
+    case "set visibility": return [["visibility." + request.component, request.value]];
+    case "set active": return [["active", request.active]];
+    case "set alert": return [["alert", request.alert]];
     case "set option":
       if (!Object.hasOwn(defaults, request.option) || request.option === "visibility") break;
-      return [request.option, request.value];
+      return [[request.option, request.value]];
   }
   throw new Error("Unknown setting");
 }
@@ -75,15 +84,23 @@ export function createSettings(storage) {
   async function apply(request) {
     const current = await read();
     if (request.query === "get options") return current;
-    const [field, value] = mutation(request);
-    if (!fields.includes(field) || typeof value !== "boolean") throw new Error("Invalid setting");
-    if (readField(current, field) === value) return current;
-    await storage.set({ [optionPrefix + field]: value });
+    const pairs = collectUpdates(request);
+    const changes = {};
+    const changed = [];
+    for (const [field, value] of pairs) {
+      if (!fields.includes(field) || typeof value !== "boolean") throw new Error("Invalid setting");
+      if (readField(current, field) !== value) {
+        changes[optionPrefix + field] = value;
+        changed.push([field, value]);
+      }
+    }
+    if (!changed.length) return current;
+    await storage.set(changes);
     try {
       return await read();
     } catch {
-      // The write already succeeded. Return the last confirmed snapshot with its saved value.
-      assignField(current, field, value);
+      // The write already succeeded. Return the last confirmed snapshot with its saved values.
+      for (const [field, value] of changed) assignField(current, field, value);
       return current;
     }
   }

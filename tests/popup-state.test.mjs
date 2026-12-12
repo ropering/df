@@ -105,3 +105,36 @@ test("external refresh preserves failed write for explicit retry and disposal ig
   closing.state.dispose();release({options:initial});await pending;
   assert.deepEqual(closing.rendered,[]);
 });
+
+test("rapid optimistic writes queue sequentially and clear pending writes on failure", async () => {
+  const requests = [], pending = [];
+  const {state, rendered, errors, busy} = popup(req => {
+    requests.push(req);
+    return new Promise((resolve, reject) => pending.push({resolve, reject}));
+  });
+  const init = state.refresh();
+  pending.shift().resolve({options: initial});
+  await init;
+  const first = state.set(change);
+  const second = state.set({query: "set active", active: false});
+  await second;
+  assert.equal(requests.length, 2);
+  pending.shift().resolve({options: changed});
+  await Promise.resolve();
+  assert.equal(requests.length, 3);
+  assert.deepEqual(rendered.at(-1), initial);
+  const final = {...changed, active: false};
+  pending.shift().resolve({options: final});
+  await first;
+  assert.deepEqual(rendered.at(-1), final);
+  assert.equal(busy.at(-1), false);
+
+  const third = state.set({query: "set active", active: true});
+  const fourth = state.set({query: "set visibility", component: "hideFeed", value: false});
+  await fourth;
+  pending.shift().reject(new Error("write failed"));
+  await third;
+  assert.equal(errors.at(-1), "write failed");
+  assert.deepEqual(rendered.at(-1), final);
+  assert.equal(requests.length, 4);
+});

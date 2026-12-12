@@ -5,38 +5,75 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DF Tube</title>
     <link rel="icon" href="images/icon_32.png">
+    <link rel="stylesheet" href="css/design-tokens.css">
     <link rel="stylesheet" href="css/popup.css">
     <script type="module" src="scripts/popup.js"></script>
   </head>
   <body>
     <main>
-      <header>
-        <h1>DF Tube</h1>
-        <span id="version"></span>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <h1>DF Tube</h1>
+          <span id="version"></span>
+        </div>
+        <span id="state-badge" class="badge-pill" data-state="loading">Loading</span>
       </header>
-      <button type="button" id="active" disabled>Enable</button>
-      <p role="status" id="status">Loading settings…</p>
-      <button type="button" id="retry" hidden>Retry</button>
-      <details id="options">
+
+      <section class="control-band" aria-label="Protection control">
+        <div class="control-copy">
+          <p id="state-heading" class="control-title">Checking protection…</p>
+          <p id="state-note" class="control-note">Syncing your YouTube focus settings.</p>
+        </div>
+        <button type="button" id="active" disabled>Enable</button>
+      </section>
+
+      <div class="status-row" id="status-row">
+        <p role="status" id="status">Loading settings…</p>
+        <button type="button" id="retry" hidden>Retry</button>
+      </div>
+
+      <details id="options" open>
         <summary id="options-heading">Options</summary>
         <fieldset aria-labelledby="options-heading" disabled>
-          <label><input type="checkbox" name="hideNotificationBell" data-visibility> Hide NotificationBell</label>
-          <label><input type="checkbox" name="hideFeed" data-visibility> Hide Feed</label>
-          <label><input type="checkbox" name="disableAutoplay"> Disable Autoplay</label>
-          <label><input type="checkbox" name="hideShortVideos" data-visibility> Hide Shorts Videos (Unstable)</label>
-          <label><input type="checkbox" name="hideShorts" data-visibility> Hide Shorts Tab</label>
-          <label><input type="checkbox" name="hideSubBar" data-visibility> Hide Subscriptions Tab</label>
-          <label><input type="checkbox" name="hideNonLists" data-visibility> Show Only Library/Lists</label>
-          <label><input type="checkbox" name="hideRelated" data-visibility> Hide Related Videos (end of video)</label>
-          <label><input type="checkbox" name="hideSidebar" data-visibility> Hide Sidebar Related videos</label>
-          <label><input type="checkbox" name="hideLiveChat" data-visibility> Hide Sidebar Live Chat</label>
-          <label><input type="checkbox" name="hidePlaylist" data-visibility> Hide Sidebar Playlists</label>
-          <label><input type="checkbox" name="hideMerch" data-visibility> Hide Merch</label>
-          <label><input type="checkbox" name="hideComments" data-visibility> Hide Comments</label>
-          <label><input type="checkbox" name="disablePlaylists"> Disable Playlists</label>
+          <div class="options-grid">
+            <section class="option-group" aria-labelledby="group-home">
+              <h2 id="group-home" class="group-title">Home &amp; Navigation</h2>
+              <label><input type="checkbox" name="hideFeed" data-visibility> Hide Home Feed</label>
+              <label><input type="checkbox" name="hideShorts" data-visibility> Hide Shorts Tab</label>
+              <label><input type="checkbox" name="hideSubBar" data-visibility> Hide Subscriptions Tab</label>
+              <label><input type="checkbox" name="hideNonLists" data-visibility> Hide Explore &amp; Extra Sidebar Sections</label>
+            </section>
+
+            <section class="option-group" aria-labelledby="group-watch">
+              <h2 id="group-watch" class="group-title">Watch Page</h2>
+              <label><input type="checkbox" name="hideSidebar" data-visibility> Hide Sidebar Related Videos</label>
+              <label><input type="checkbox" name="hideRelated" data-visibility> Hide End-Screen Related Videos</label>
+              <label><input type="checkbox" name="hideComments" data-visibility> Hide Comments</label>
+              <label><input type="checkbox" name="hideLiveChat" data-visibility> Hide Sidebar Live Chat</label>
+              <label><input type="checkbox" name="hidePlaylist" data-visibility> Hide Sidebar Playlists</label>
+              <label><input type="checkbox" name="hideMerch" data-visibility> Hide Merch Shelf</label>
+            </section>
+
+            <section class="option-group" aria-labelledby="group-playback">
+              <h2 id="group-playback" class="group-title">Shorts &amp; Playback</h2>
+              <label><input type="checkbox" name="hideShortVideos" data-visibility> Hide Shorts Videos (Feed &amp; Search)</label>
+              <label><input type="checkbox" name="disableAutoplay"> Disable Autoplay</label>
+              <label><input type="checkbox" name="disablePlaylists"> Open Videos Without Playlist Queue</label>
+            </section>
+
+            <section class="option-group" aria-labelledby="group-alerts">
+              <h2 id="group-alerts" class="group-title">Notifications</h2>
+              <label><input type="checkbox" name="hideNotificationBell" data-visibility> Hide Notification Bell &amp; Tab Count</label>
+            </section>
+          </div>
         </fieldset>
       </details>
-      <footer><a href="https://dftube.userjot.com/" target="_blank" rel="noopener noreferrer">Contact Us</a></footer>
+
+      <footer class="footer">
+        <span class="footer-note">Ad slots hidden while active</span>
+        <a href="https://dftube.userjot.com/" target="_blank" rel="noopener noreferrer">Contact Us</a>
+      </footer>
     </main>
   </body>
 </html>

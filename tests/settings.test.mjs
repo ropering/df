@@ -81,3 +81,23 @@ test("successful writes remain confirmed when the follow-up refresh fails", asyn
   assert.equal(writes.length, 1);
   assert.deepEqual(await service.request(get), confirmed);
 });
+
+test("batch set options writes only changed valid keys in one storage call", async () => {
+  const {storage, rows, writes} = memory();
+  const service = createSettings(storage);
+  const updated = await service.request({
+    query: "set options",
+    values: { active: true, disableAutoplay: false, "visibility.hideFeed": true, "visibility.hideSidebar": true },
+  });
+  assert.equal(updated.disableAutoplay, false);
+  assert.equal(updated.visibility.hideFeed, true);
+  assert.equal(writes.length, 1);
+  assert.deepEqual(rows, {
+    [optionPrefix + "disableAutoplay"]: false,
+    [optionPrefix + "visibility.hideFeed"]: true,
+  });
+  await assert.rejects(
+    service.request({ query: "set options", values: { "visibility.unknown": true } }),
+    /Invalid setting/,
+  );
+});

@@ -2,6 +2,19 @@ html[data-dftube-hide-feed] :is(#feed, ytd-browse[page-subtype="home"]) {
   display: none !important;
 }
 
+html[data-dftube-hide-feed] #page-manager:has(> ytd-browse[page-subtype="home"])::after {
+  content: "DF Tube: Home feed is hidden. Use search above or open your subscriptions.";
+  display: block;
+  max-width: 34rem;
+  margin: 22vh auto 0;
+  padding: 20px 24px;
+  border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.25));
+  color: var(--yt-spec-text-secondary, #8f8f8f);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 html[data-dftube-active] :is(
   #video-masthead, .ad-div, .ad-overlay, #player-ads, #masthead-ad, #watch7-sidebar-ads,
   .ytp-ad-overlay-container, ytd-ad-slot-renderer
@@ -11,6 +24,14 @@ html[data-dftube-active] :is(
 
 html[data-dftube-hide-sidebar] #watch7-sidebar-contents,
 html[data-dftube-hide-sidebar] #related {
+  display: none !important;
+}
+
+html[data-dftube-hide-sidebar] ytd-watch-flexy:not([theater]):not([fullscreen]) #columns {
+  justify-content: center;
+}
+
+html[data-dftube-hide-sidebar][data-dftube-hide-chat][data-dftube-hide-playlist] ytd-watch-flexy:not([theater]):not([fullscreen]) #secondary {
   display: none !important;
 }
 
